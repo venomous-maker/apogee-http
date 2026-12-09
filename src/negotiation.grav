@@ -44,7 +44,7 @@ namespace apogee {
         }
         // The quality the client gives `mime` (0 when it does not accept it).
         static fn quality(ranges: Array<MediaRange>, mime: string) -> double {
-            if (ranges.size() == 0) { return 1.0; }
+            if (ranges.isEmpty()) { return 1.0; }
             let best = 0.0;
             let specificity = -1;
             for (r in ranges) {
@@ -86,7 +86,7 @@ namespace apogee {
     // control).
     class TrustedProxies {
         static fn trusts(proxies: Array<string>, address: string) -> bool {
-            if (proxies.size() == 0) { return false; }
+            if (proxies.isEmpty()) { return false; }
             let ip = TrustedProxies.hostOf(address);
             for (p in proxies) {
                 if (p == "*" || p == ip) { return true; }

@@ -12,7 +12,7 @@
 //   req.expectsJson()                      // API client, or XHR
 import "std"
 import "std/net"
-import "apogee-container"
+import { Container } from "apogee-container"
 import "json.grav"
 import "negotiation.grav"
 import "response.grav"
@@ -267,7 +267,7 @@ namespace apogee {
             return self.url() + Request.queryText(q);
         }
         private static fn queryText(q: HashMap<string, string>) -> string {
-            if (q.size() == 0) { return ""; }
+            if (q.isEmpty()) { return ""; }
             let keys = q.keys();
             Sort.sort(keys);
             let parts = new Array<string>();
@@ -288,7 +288,7 @@ namespace apogee {
         // nearest address in X-Forwarded-For that is not itself a trusted proxy.
         fn ip() -> string {
             let chain = self.ips();
-            return chain.size() > 0 ? chain[0] : TrustedProxies.hostOf(self.http.remote);
+            return !chain.isEmpty() ? chain[0] : TrustedProxies.hostOf(self.http.remote);
         }
         // Every client address, the client first (X-Forwarded-For through trusted proxies).
         fn ips() -> Array<string> {

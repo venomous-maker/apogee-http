@@ -18,7 +18,6 @@
 import "std"
 import "request.grav"
 import "response.grav"
-import "json.grav"
 
 namespace apogee {
 
@@ -87,8 +86,8 @@ namespace apogee {
         }
         fn lastPage() -> int { let n = ((self.total + self.perPage - 1) / self.perPage) as int; return n < 1 ? 1 : n; }
         fn hasMore() -> bool { return self.currentPage < self.lastPage(); }
-        fn from() -> long { return self.items.size() == 0 ? 0 : ((self.currentPage - 1) as long) * self.perPage + 1; }
-        fn to() -> long { return self.items.size() == 0 ? 0 : self.from() + self.items.size() - 1; }
+        fn from() -> long { return self.items.isEmpty() ? 0 : ((self.currentPage - 1) as long) * self.perPage + 1; }
+        fn to() -> long { return self.items.isEmpty() ? 0 : self.from() + self.items.size() - 1; }
         fn url(page: int) -> string {
             let sep = Str.contains(self.path, "?") ? "&" : "?";
             return self.path + sep + "page=${page}";
