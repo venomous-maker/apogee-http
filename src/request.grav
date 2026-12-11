@@ -278,6 +278,19 @@ namespace apogee {
         // A stable id for this request's route and client (sha1 of method, URL and IP).
         fn fingerprint() -> string { return Hash.sha1(self.method() + "|" + self.root() + self.path() + "|" + self.ip()); }
 
+        // ── how long it may take ─────────────────────────────────────────────────
+        // This request's Context: it ends when the server's request_timeout_ms
+        // passes, or when the server stops and gives up on its requests. Hand it to
+        // what the request waits on (pool.with(req.context(), ...) in grav-db and
+        // grav-redis, HttpClient calls, ctx.sleep) so the work stops with it.
+        fn context() -> Context { return self.http.context(); }
+        // The OpenTelemetry trace this request belongs to (32 hex digits), when
+        // the server traces requests; "" otherwise. For logs and error pages.
+        fn traceId() -> string {
+            let s = Tracer.global().currentSpan();
+            return s == null ? "" : s.traceId();
+        }
+
         // ── who is asking, and what for ────────────────────────────────────────
         fn header(name: string, fallback: string = "") -> string { let v = self.http.header(name); return v == "" ? fallback : v; }
         fn hasHeader(name: string) -> bool { return self.http.headers.has(name); }

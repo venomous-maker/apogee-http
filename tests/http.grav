@@ -281,3 +281,23 @@ test "req.user: what a guard set, or found once through Request.userResolver" {
     assertEq("${c.user == null} ${looked.size()}", "true 2")
     Request.userResolver = null
 }
+
+test "a request's context ends at the server's request timeout; its trace id" {
+    let server = new HttpServer()
+    server.requestTimeoutMs = 100
+    let mem = new MemorySpanExporter()
+    let tr = Tracer.global().setExporter(mem)
+    server.trace(tr)
+    server.get("/slow", fn(h: HttpRequest) -> HttpResponse {
+        let req = new Request(h)
+        let ended = !req.context().sleep(5000)                   // false: the context ended first
+        return HttpResponse.text("${ended} ${req.context().isExpired()} ${req.traceId().length}")
+    })
+    server.start(0)
+    let res = new HttpClient().get("http://127.0.0.1:${server.port()}/slow")
+    server.stop()
+    tr.setExporter(null)
+    assertEq(res.body(), "true true 32")
+    assertEq(Request.make("GET", "/").traceId(), "")             // no span: no trace
+    assertEq(Request.make("GET", "/").context().isCancelled(), false)
+}

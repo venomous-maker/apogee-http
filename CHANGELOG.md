@@ -6,6 +6,18 @@ compiler versions it builds with.
 
 ## Unreleased
 
+### Requirements
+
+- Needs grav 1.17.0 or later.
+
+### Request
+
+- `req.context()`: the request's `Context`, which ends at the server's request
+  timeout or when the server stops; hand it to database, Redis and HTTP calls so
+  they stop with the request.
+- `req.traceId()`: the request's OpenTelemetry trace id when the server traces
+  requests, else "".
+
 ## 0.3.1 (2026-12-09)
 
 - Needs grav 1.15.0 or later: with 1.14, the standard library's `Pool` and

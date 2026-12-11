@@ -39,6 +39,12 @@ req.ip()  req.ips()  req.scheme()  req.httpHost()  req.port()                   
 req.fullUrlWithQuery({"page": 2})  req.fullUrlWithoutQuery(["page"])  req.fingerprint()
 ```
 
+`req.context()` is the request's `Context` (grav 1.17): it ends when the
+server's `request_timeout_ms` passes or the server stops. Pass it to what the
+request waits on, such as `pool.with(req.context(), ...)` in grav-db and
+grav-redis, so the work stops with the request. `req.traceId()` is the request's
+OpenTelemetry trace id when the server traces requests, else "".
+
 `Request.trustedProxies` (addresses, `"10.0.*"`, or `"*"`) decides whose
 X-Forwarded-For/-Proto/-Host to believe. `accepts`, `prefers` and `format`
 read the Accept header by quality.
