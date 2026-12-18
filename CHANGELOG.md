@@ -6,6 +6,8 @@ compiler versions it builds with.
 
 ## Unreleased
 
+## 0.5.0 (2026-12-18)
+
 ### Security
 
 - `UploadedFile.store()` names the file by what it is, not by what the client called
