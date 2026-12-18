@@ -6,6 +6,20 @@ compiler versions it builds with.
 
 ## Unreleased
 
+### Security
+
+- `UploadedFile.store()` names the file by what it is, not by what the client called
+  it: a GIF sent as `x.html` is stored as `.gif`, and text whose name a browser would
+  run (`.html`, `.svg`, `.js`) as `.txt` unless its type says so too. Give `store()` a
+  name to choose it yourself. (Part of apogee-view issue #3, reported by @Steiner-254.)
+
+### Uploads
+
+- `UploadedFile.detectedType()` and `detectedExtension()`: the MIME type and extension
+  the bytes show. `mimeType()` and `extension()` are still the client's word.
+- `FileType.sniff(bytes)`: the MIME type of images, PDF, ZIP, audio, video and markup
+  from their first bytes ("" when they show none).
+
 ## 0.4.0 (2026-12-11)
 
 ### Requirements

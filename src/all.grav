@@ -3,6 +3,7 @@
 // and the JSON writer.
 import "json.grav"
 import "negotiation.grav"
+import "file_type.grav"
 import "request.grav"
 import "response.grav"
 import "middleware.grav"

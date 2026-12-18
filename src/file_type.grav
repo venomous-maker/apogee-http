@@ -1,0 +1,118 @@
+// file_type.grav — what a file is, told from its first bytes: an upload's name and
+// Content-Type are only what the client says.
+import "std"
+
+namespace apogee {
+
+    class FileType {
+        // The MIME type the bytes show, or "" when they show none (plain text, CSV, and
+        // formats not known here). Office documents and other ZIP containers are
+        // "application/zip"; HTML, XML and SVG are told by how they open.
+        static fn sniff(b: Bytes) -> string {
+            if (b.size() < 2) { return ""; }
+            switch (b.get(0)) {
+                case 0x89: if (FileType.at(b, 1, "PNG\r\n")) { return "image/png"; }
+                case 0xFF: {
+                    if (b.size() > 2 && b.get(1) == 0xD8 && b.get(2) == 0xFF) { return "image/jpeg"; }
+                    if ((b.get(1) & 0xE6) == 0xE2) { return "audio/mpeg"; }      // (an MPEG audio frame, layer III)
+                }
+                case 71: if (FileType.at(b, 0, "GIF87a") || FileType.at(b, 0, "GIF89a")) { return "image/gif"; }
+                case 82: if (FileType.at(b, 0, "RIFF")) {
+                    if (FileType.at(b, 8, "WEBP")) { return "image/webp"; }
+                    if (FileType.at(b, 8, "WAVE")) { return "audio/wav"; }
+                    if (FileType.at(b, 8, "AVI ")) { return "video/x-msvideo"; }
+                }
+                case 66: if (b.size() >= 26 && b.get(1) == 77 && b.get(15) == 0 && b.get(16) == 0 && b.get(17) == 0) { return "image/bmp"; }   // ("BM", then a header of under 256 bytes)
+                case 37: if (FileType.at(b, 0, "%PDF-")) { return "application/pdf"; }
+                case 80: if (b.size() >= 4 && b.get(1) == 75 && (b.get(2) == 3 || b.get(2) == 5 || b.get(2) == 7)) { return "application/zip"; }
+                case 0x1F: if (b.get(1) == 0x8B) { return "application/gzip"; }
+                case 73: if (FileType.at(b, 0, "ID3")) { return "audio/mpeg"; }
+                case 79: if (FileType.at(b, 0, "OggS")) { return "audio/ogg"; }
+                default: {}
+            }
+            if (FileType.at(b, 4, "ftyp")) { return FileType.at(b, 8, "avif") ? "image/avif" : (FileType.at(b, 8, "hei") ? "image/heic" : "video/mp4"); }
+            return FileType.markup(b);
+        }
+        // HTML, SVG, XML and PHP, which start with one of their tags, after any space and comments.
+        private static fn markup(b: Bytes) -> string {
+            let sb = new StringBuilder();
+            for (i in 0..(b.size() < 4096 ? b.size() : 4096)) {
+                let c = b.get(i);
+                if (c == 0 || (i < 3 && c >= 0xBB)) { continue; }                // (UTF-16 and a byte order mark)
+                if (sb.length() == 0 && c != 60 && c != 32 && (c < 9 || c > 13)) { return ""; }
+                sb.appendChar(c);
+            }
+            let s = Str.lower(Str.trim(sb.toString()));
+            while (Str.startsWith(s, "<!--")) {
+                let end = Str.indexOf(s, "-->");
+                if (end < 0) { return "text/html"; }
+                s = Str.trim(s[end + 3..]);
+            }
+            if (Str.startsWith(s, "<?php") || Str.startsWith(s, "<?=")) { return "application/x-php"; }
+            if (Str.startsWith(s, "<svg")) { return "image/svg+xml"; }
+            if (Str.startsWith(s, "<?xml") || Str.startsWith(s, "<!doctype")) {
+                if (Str.contains(s, "<svg") || Str.startsWith(s, "<!doctype svg")) { return "image/svg+xml"; }
+                if (Str.contains(s, "<html") || Str.startsWith(s, "<!doctype html")) { return "text/html"; }
+                return "text/xml";
+            }
+            for (tag in ["<html", "<head", "<body", "<script", "<iframe", "<title", "<style"]) { if (Str.startsWith(s, tag)) { return "text/html"; } }
+            return "";
+        }
+        private static fn at(b: Bytes, from: int, text: string) -> bool {
+            if (b.size() < from + text.length) { return false; }
+            for (i in 0..text.length) { if (b.get(from + i) != (text[i] as int & 255)) { return false; } }
+            return true;
+        }
+        // The extensions files of a type sniff() tells have, the usual one first.
+        static fn extensionsOf(mime: string) -> Array<string> {
+            let list = "";
+            switch (mime) {
+                case "image/png": { list = "png"; }
+                case "image/jpeg": { list = "jpg,jpeg,jpe,jfif"; }
+                case "image/gif": { list = "gif"; }
+                case "image/webp": { list = "webp"; }
+                case "image/bmp": { list = "bmp,dib"; }
+                case "image/avif": { list = "avif"; }
+                case "image/heic": { list = "heic,heif"; }
+                case "image/svg+xml": { list = "svg"; }
+                case "application/pdf": { list = "pdf,ai"; }
+                case "application/zip": { list = "zip,docx,xlsx,pptx,docm,xlsm,pptm,dotx,xltx,potx,odt,ods,odp,odg,epub,jar,apk,kmz,cbz"; }
+                case "application/gzip": { list = "gz,tgz,svgz"; }
+                case "audio/mpeg": { list = "mp3,mp2,mpga"; }
+                case "audio/wav": { list = "wav"; }
+                case "audio/ogg": { list = "ogg,oga,ogv,opus"; }
+                case "video/mp4": { list = "mp4,m4v,m4a,mov,3gp"; }
+                case "video/x-msvideo": { list = "avi"; }
+                case "text/html": { list = "html,htm,xhtml,xht"; }
+                case "text/xml": { list = "xml,rss,atom,gpx,kml,xsd,xsl,xslt,plist,wsdl,xlf"; }
+                case "application/x-php": { list = "php,phtml"; }
+                default: {}
+            }
+            return list == "" ? new Array<string>() : Str.split(list, ",");
+        }
+        // Whether a name ending in `ext` suits a type sniff() tells.
+        static fn suits(mime: string, ext: string) -> bool { return FileType.extensionsOf(mime).contains(ext); }
+        // Whether the bytes of a file with this extension always show its type, so that a
+        // file sniff() cannot tell is not one.
+        static fn isTelling(ext: string) -> bool {
+            for (m in ["image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/avif", "image/svg+xml", "application/pdf", "application/zip", "application/gzip"]) {
+                if (FileType.suits(m, ext)) { return true; }
+            }
+            return false;
+        }
+        // Whether a browser (or a web server) may run a file with this extension.
+        static fn isActive(ext: string) -> bool { return FileType.activeWord(ext) != ""; }
+        // What a Content-Type holds when it says the file is of an active kind.
+        static fn activeWord(ext: string) -> string {
+            switch (ext) {
+                case "html", "htm", "xhtml", "xht", "shtml", "mht", "mhtml", "hta": return "html"
+                case "svg", "svgz": return "svg"
+                case "xml", "xsl", "xslt", "rss", "atom": return "xml"
+                case "js", "mjs": return "javascript"
+                case "php", "phtml", "phar": return "php"
+                case "swf": return "flash"
+                default: return ""
+            }
+        }
+    }
+}

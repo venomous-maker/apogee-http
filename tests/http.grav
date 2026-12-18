@@ -301,3 +301,35 @@ test "a request's context ends at the server's request timeout; its trace id" {
     assertEq(Request.make("GET", "/").traceId(), "")             // no span: no trace
     assertEq(Request.make("GET", "/").context().isCancelled(), false)
 }
+
+fn uploaded(name: string, type: string, content: string) -> UploadedFile {
+    let fd = new FormData()
+    fd.addFile("f", name, type, Bytes.fromString(content))
+    let r = Request.make("POST", "/upload")
+    r.http.headers.set("Content-Type", fd.contentType())
+    r.http.bodyBytes = fd.body()
+    return r.file("f")
+}
+
+test "uploads: the type comes from the bytes, and the stored name from the type" {
+    let svg = "<?xml version=\"1.0\"?>\n<!-- x -->\n<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"alert(1)\"></svg>"
+    let seen = new Array<string>()
+    let show = fn(name: string, type: string, content: string) { let f = uploaded(name, type, content); seen.push(f.detectedType() + " " + f.detectedExtension()) }
+    show("a.png", "image/png", svg)                                 // (named as an image: no browser runs it)
+    show("a.svg", "image/png", svg)
+    show("a.html", "image/gif", "GIF89a/*<script>alert(1)</script>")
+    show("a.html", "text/plain", "hi <script>alert(1)</script>")
+    show("a.html", "text/html; charset=utf-8", "hi <script>alert(1)</script>")
+    show("page", "text/plain", "\n<!DOCTYPE html><p>x")
+    show("a.png", "image/png", "not an image")
+    show("a.jpeg", "image/png", "\xFF\xD8\xFF\xE0")
+    show("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PK\x03\x04")
+    show("a.csv", "text/csv", "a,b\n1,2")
+    show("README.md", "text/markdown", "<p align=\"center\">x</p>")
+    show("empty", "", "")
+    assertEq(Str.join(seen, "; "), "image/svg+xml png; image/svg+xml svg; image/gif gif; text/plain txt; text/html html; text/html html; " +
+        "application/octet-stream png; image/jpeg jpeg; application/vnd.openxmlformats-officedocument.wordprocessingml.document docx; text/csv csv; text/markdown md; application/octet-stream ")
+    let dir = "${Dir.temp()}/apogee-http-type-${Process.pid()}"
+    assert(Str.endsWith(uploaded("a.html", "image/gif", "GIF89a").store(dir), ".gif"))
+    Dir.removeAll(dir)
+}

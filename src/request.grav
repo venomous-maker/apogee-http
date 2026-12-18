@@ -14,6 +14,7 @@ import "std"
 import "std/net"
 import { Container } from "apogee-container"
 import "json.grav"
+import "file_type.grav"
 import "negotiation.grav"
 import "response.grav"
 
@@ -33,21 +34,49 @@ namespace apogee {
             let cut = slash > back ? slash : back;
             return cut >= 0 ? n[cut + 1..] : n;
         }
-        // The extension of the client's name, lower case, without the dot ("" for none).
+        // The extension of the client's name (its word only: see detectedExtension), lower case, without the dot ("" for none).
         fn extension() -> string {
             let n = self.clientName();
             let dot = Str.lastIndexOf(n, ".");
             return dot > 0 ? Str.lower(n[dot + 1..]) : "";
         }
+        // The Content-Type the client sent: its word only (see detectedType).
         fn mimeType() -> string { return self.part.contentType; }
+        // What the file is, from its bytes. When they do not show it (plain text, CSV), the
+        // type the client sent, unless that one would show: then "application/octet-stream".
+        fn detectedType() -> string {
+            let semi = Str.indexOf(self.part.contentType, ";");
+            let said = Str.lower(Str.trim(semi < 0 ? self.part.contentType : self.part.contentType[..semi]));
+            let shown = FileType.sniff(self.part.data);
+            if (shown == "application/zip" && (Str.startsWith(said, "application/vnd.") || said == "application/epub+zip" || said == "application/java-archive")) { return said; }
+            if (shown == "text/xml" && (said == "application/xml" || (Str.endsWith(said, "+xml") && said != "image/svg+xml"))) { return said; }
+            if (shown != "") { return shown; }
+            if (said == "image/jpg" || said == "image/pjpeg" || said == "image/x-png" || said == "image/svg") { return "application/octet-stream"; }
+            for (e in FileType.extensionsOf(said)) { if (FileType.isTelling(e)) { return "application/octet-stream"; } }
+            return said == "" ? "application/octet-stream" : said;
+        }
+        // The extension it should be kept under: that of the client's name where the file can
+        // be one (a .docx that is a ZIP), else the one of what its bytes show. A name a
+        // browser would run (.html, .svg, .js) stays only when the file, or else the type
+        // the client sent (which validation has checked), is that as well; otherwise "txt".
+        fn detectedExtension() -> string {
+            let ext = self.extension();
+            let shown = FileType.sniff(self.part.data);
+            let active = FileType.activeWord(ext);
+            if (shown == "") { return active != "" && !Str.contains(Str.lower(self.part.contentType), active) ? "txt" : ext; }
+            let all = FileType.extensionsOf(shown);
+            if (all.contains(ext)) { return ext; }
+            if (ext != "" && active == "" && FileType.isActive(all[0])) { return ext; }   // (markup named .txt stays inert)
+            return all[0];
+        }
         fn size() -> int { return self.part.size(); }
         fn bytes() -> Bytes { return self.part.data; }
         fn text() -> string { return self.part.text(); }
-        // Saves it under `dir` as `name` (a random name with its extension when
-        // ""); the path written.
+        // Saves it under `dir` as `name` (a random name with its detectedExtension()
+        // when ""); the path written.
         fn store(dir: string, name: string = "") -> string {
             if (!Dir.exists(dir) && !Dir.create(dir)) { throw new IOError("cannot create '${dir}'"); }
-            let ext = self.extension();
+            let ext = self.detectedExtension();
             let file = name != "" ? name : Hash.randomToken(16) + (ext != "" ? "." + ext : "");
             if (Str.contains(file, "/") || Str.contains(file, "..")) { throw new ValueError("not a plain file name: " + file); }
             let path = dir + "/" + file;

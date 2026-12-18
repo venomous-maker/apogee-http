@@ -14,7 +14,7 @@ req.text("q")  req.integer("page", 1)  req.number("price")  req.boolean("remembe
 req.date("from")  req.list("tags")  req.all()  req.only(["a", "b"])  req.except(["password"])
 req.has("x")  req.filled("x")  req.missing("x")  req.merge(values)
 req.param("id")  req.paramInt("id")                 // route values
-req.file("avatar").store("storage/avatars")         // uploads
+req.file("avatar").store("storage/avatars")         // uploads, named by what their bytes are
 req.method()            // a POST form's _method (or X-HTTP-Method-Override) gives PUT/PATCH/DELETE
 req.pathIs(["admin/*"])  req.routeIs(["admin.*"])  req.segment(2)  req.url()  req.fullUrl()
 req.expectsJson()  req.wantsJson()  req.ajax()  req.bearerToken()  req.ip()  req.cookie("x")
