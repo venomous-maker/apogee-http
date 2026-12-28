@@ -11,12 +11,12 @@ transport: event loops, keep-alive, TLS, compression.
 ```typescript
 req.input("user.name")              // JSON body, form, or query string; dotted paths into JSON
 req.text("q")  req.integer("page", 1)  req.number("price")  req.boolean("remember")
-req.date("from")  req.list("tags")  req.all()  req.only(["a", "b"])  req.except(["password"])
+req.date("from")  req.list("tags")  req.all()  req.only("a", "b")  req.except("password")
 req.has("x")  req.filled("x")  req.missing("x")  req.merge(values)
 req.param("id")  req.paramInt("id")                 // route values
 req.file("avatar").store("storage/avatars")         // uploads, named by what their bytes are
 req.method()            // a POST form's _method (or X-HTTP-Method-Override) gives PUT/PATCH/DELETE
-req.pathIs(["admin/*"])  req.routeIs(["admin.*"])  req.segment(2)  req.url()  req.fullUrl()
+req.pathIs("admin/*")  req.routeIs("admin.*")  req.segment(2)  req.url()  req.fullUrl()
 req.expectsJson()  req.wantsJson()  req.ajax()  req.bearerToken()  req.ip()  req.cookie("x")
 req.set("tenant", t)  req.get("tenant")             // what middleware leaves for later
 req.make::<Mailer>()                                // from the request's container scope (made on first use)
@@ -25,16 +25,16 @@ req.make::<Mailer>()                                // from the request's contai
 More, in Laravel's spelling:
 
 ```typescript
-req.string("q")  req.float("price")  req.is(["admin/*"])          // (text, number, pathIs)
+req.string("q")  req.float("price")  req.is("admin/*")          // (text, number, pathIs)
 req.input("items.*.sku")            // wildcards: every match, as an Array<any>
 req.hasAll([...])  req.anyFilled([...])  req.isNotFilled("x")  req.keys()  req.map("address")
 req.whenHas("coupon", fn(v: any) { ... }).whenFilled("q", fn(v: any) { ... }, fn() { ... }).whenMissing("x", fn() { ... })
-req.only(["user.name"])             // keeps nesting: {"user": {"name": ...}}
+req.only("user.name")             // keeps nesting: {"user": {"name": ...}}
 req.mergeIfMissing(values)  req.replace(values)  req.post("field")  req.queryAll()  req.date("when", "%d/%m/%Y")
-req.old("email")  req.flash()  req.flashOnly([...])  req.flashExcept(["password"])   // with a session
+req.old("email")  req.flash()  req.flashOnly([...])  req.flashExcept("password")   // with a session
 req.validate(rules)  req.validated()                                                // with apogee-validation
 req.route("post")  req.userAs::<User>()  req.allFiles()  req.hasCookie("x")  req.content()
-req.prefers(["json", "html"])  req.accepts("text/csv")  req.acceptsJson()  req.format()  req.pjax()  req.prefetch()
+req.prefers("json", "html")  req.accepts("text/csv")  req.acceptsJson()  req.format()  req.pjax()  req.prefetch()
 req.ip()  req.ips()  req.scheme()  req.httpHost()  req.port()                       // through trusted proxies
 req.fullUrlWithQuery({"page": 2})  req.fullUrlWithoutQuery(["page"])  req.fingerprint()
 ```
