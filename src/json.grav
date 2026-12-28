@@ -53,9 +53,15 @@ namespace apogee {
             }
             if (v is HashMap<string, any>) { JsonWriter.map(sb, v as HashMap<string, any>, depth); return; }
             if (v is HashMap<string, string>) {
-                let m = new HashMap<string, any>();
-                (v as HashMap<string, string>).forEach(fn(k: string, s: string) { m.put(k, s); });
-                JsonWriter.map(sb, m, depth);
+                sb.appendChar(123);
+                let open = sb.length();
+                (v as HashMap<string, string>).forEach(fn(k: string, s: string) {
+                    if (sb.length() > open) { sb.appendChar(44); }
+                    JsonWriter.str(sb, k);
+                    sb.appendChar(58);
+                    JsonWriter.str(sb, s);
+                });
+                sb.appendChar(125);
                 return;
             }
             if (v is Array<string>) {
@@ -76,14 +82,17 @@ namespace apogee {
                     JsonWriter.write(sb, toMap.invoke(v), depth + 1);
                     return;
                 }
-                let m = new HashMap<string, any>();
-                let order = new Array<string>();
+                sb.appendChar(123);
+                let first = true;
                 for (f in info.fields()) {
                     if (f.isPrivate() || f.isProtected() || !f.canGet() || f.has("Hidden")) { continue; }
-                    m.put(f.name, f.get(v));
-                    order.push(f.name);
+                    if (!first) { sb.appendChar(44); }
+                    first = false;
+                    JsonWriter.str(sb, f.name);
+                    sb.appendChar(58);
+                    JsonWriter.write(sb, f.get(v), depth + 1);
                 }
-                JsonWriter.ordered(sb, m, order, depth);
+                sb.appendChar(125);
                 return;
             }
             JsonWriter.str(sb, str(v));
@@ -99,40 +108,9 @@ namespace apogee {
             });
             sb.appendChar(125);
         }
-        private static fn ordered(sb: StringBuilder, m: HashMap<string, any>, order: Array<string>, depth: int) {
-            sb.appendChar(123);
-            for (i, k in order) {
-                if (i > 0) { sb.appendChar(44); }
-                JsonWriter.str(sb, k);
-                sb.appendChar(58);
-                JsonWriter.write(sb, m[k], depth + 1);
-            }
-            sb.appendChar(125);
-        }
-        // A JSON string literal: quotes, backslashes and control characters escaped.
-        static fn str(sb: StringBuilder, s: string) {
-            sb.appendChar(34);
-            let n = s.length;
-            let start = 0;
-            for (i in 0..n) {
-                let c = s[i] as int;
-                if (c >= 32 && c != 34 && c != 92) { continue; }
-                if (i > start) { sb.append(s[start..i]); }
-                if (c == 34) { sb.append("\\\""); }
-                else if (c == 92) { sb.append("\\\\"); }
-                else if (c == 10) { sb.append("\\n"); }
-                else if (c == 13) { sb.append("\\r"); }
-                else if (c == 9) { sb.append("\\t"); }
-                else { sb.append("\\u00").append(JsonWriter.hex2(c)); }
-                start = i + 1;
-            }
-            if (start == 0) { sb.append(s); } else if (start < n) { sb.append(s[start..]); }
-            sb.appendChar(34);
-        }
-        private static fn hex2(c: int) -> string {
-            let digits = "0123456789abcdef";
-            return digits[(c >> 4) & 15..((c >> 4) & 15) + 1] + digits[c & 15..(c & 15) + 1];
-        }
+        // A JSON string literal: quotes, backslashes and control characters escaped,
+        // and bytes that are not UTF-8 as U+FFFD, so what is sent is always valid JSON.
+        static fn str(sb: StringBuilder, s: string) { sb.append(Json.quote(s)); }
         // As a JsonValue tree (for pretty printing, or handing to other JSON code).
         static fn toValue(v: any) -> JsonValue { return Json.parse(JsonWriter.encode(v)); }
     }
@@ -148,7 +126,8 @@ namespace apogee {
             if (j.isString()) { return j.asString(); }
             if (j.isArray()) {
                 let out = new Array<any>();
-                for (x in j.asArray()) { out.push(Plain.fromJson(x)); }
+                out.reserve(j.size());
+                for (x in j) { out.push(Plain.fromJson(x)); }
                 return out;
             }
             let out = new HashMap<string, any>();
@@ -191,7 +170,11 @@ namespace apogee {
         // The value at a dotted path in nested maps and arrays ("user.tags.0").
         static fn dig(v: any, path: string) -> any {
             let cur = v;
-            for (part in Str.split(path, ".")) {
+            let from = 0;
+            while (from >= 0) {
+                let dot = Str.indexOf(path, ".", from);
+                let part = from == 0 && dot < 0 ? path : (dot < 0 ? path[from..] : path[from..dot]);
+                from = dot < 0 ? -1 : dot + 1;
                 if (cur is HashMap<string, any>) {
                     let m = cur as HashMap<string, any>;
                     if (!m.containsKey(part)) { return null; }

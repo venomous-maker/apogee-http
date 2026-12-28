@@ -1,0 +1,44 @@
+// grav bench bench/http.grav — what a request's input, matching and JSON cost.
+import "std"
+import "std/net"
+import "../src/all.grav"
+use apogee.*
+
+class Row { public id: long = 7  public name: string = "Ada Lovelace"  public email: string = "ada@example.com"  public admin: bool = false }
+class B {
+    static n: long = 0
+    static body: string = "{\"user\": {\"name\": \"Ada\", \"tags\": [\"x\", \"y\"]}, \"age\": 36, \"admin\": true, \"email\": \"ada@example.com\"}"
+    static req: Request = B.make()
+    static rows: Array<any> = B.list()
+    static row: Row = new Row()
+    static text: string = Str.repeat("The quick brown fox jumps over the lazy dog. ", 40)
+    static quoted: string = Str.repeat("say \"hi\"\n", 100)
+    static fn make() -> Request {
+        let r = Request.make("POST", "/admin/users/7/edit?page=2&q=ada", B.body, "application/json")
+        r.routeName = "admin.users.edit"
+        r.http.headers.set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,*/*;q=0.8")
+        return r
+    }
+    static fn list() -> Array<any> {
+        let out = new Array<any>()
+        for (i in 0..50) {
+            let m = new HashMap<string, any>()
+            m.put("id", i as long); m.put("name", "User ${i}"); m.put("email", "user${i}@example.com"); m.put("active", i % 2 == 0)
+            out.push(m)
+        }
+        return out
+    }
+}
+bench "parse a JSON body" { B.n += B.make().all().size() }
+bench "input, plain name" { if (B.req.text("email") != "") { B.n += 1 } }
+bench "input, dotted" { if (B.req.text("user.name") != "") { B.n += 1 } }
+bench "only, three names" { B.n += B.req.only(["age", "email", "user.name"]).size() }
+bench "except, two names" { B.n += B.req.except(["age", "email"]).size() }
+bench "pathIs, second of two" { if (B.req.pathIs(["users/*", "admin/*/edit"])) { B.n += 1 } }
+bench "routeIs" { if (B.req.routeIs(["admin.*"])) { B.n += 1 } }
+bench "ip" { B.n += B.req.ip().length }
+bench "prefers" { B.n += B.req.prefers(["json", "html"]).length }
+bench "encode 50 rows" { B.n += JsonWriter.encode(B.rows).length }
+bench "encode an object by its fields" { B.n += JsonWriter.encode(B.row).length }
+bench "encode long text" { B.n += JsonWriter.encode(B.text).length }
+bench "encode text to escape" { B.n += JsonWriter.encode(B.quoted).length }

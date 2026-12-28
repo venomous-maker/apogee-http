@@ -6,6 +6,32 @@ compiler versions it builds with.
 
 ## Unreleased
 
+### Requirements
+
+- Needs grav 1.24.0-beta.8 or later, for variadic methods.
+
+### Added
+
+- The names written out, beside the forms that take an array: `is`, `pathIs`, `routeIs`,
+  `hasAll`, `hasAny`, `anyFilled`, `only`, `except`, `prefers`, `flashOnly`, `flashExcept`
+  and `fullUrlWithoutQuery` (`req.only("email", "name")`).
+- `bench/http.grav`: benchmarks.
+
+### Changed
+
+- `ip()` makes no list when no proxy is trusted (3.5 times as fast), `pathIs()` copies
+  nothing (1.9 times), and dotted input (`user.name`) is read without splitting the path
+  into a list (1.3 times). Text in a JSON answer is escaped by the standard library (1.7
+  times as fast for plain text, 6 for text with quotes and newlines); a backspace and a
+  form feed are now written `\b` and `\f` instead of `\u0008` and `\u000c`.
+
+### Fixed
+
+- Text that is not valid UTF-8 made a JSON answer that no client could parse; its bad bytes
+  are now sent as U+FFFD.
+- `Request.glob()` (`is`, `pathIs`, `routeIs`) with many `*` in one pattern could take
+  exponential time on a path that does not match.
+
 ## 0.5.0 (2026-12-18)
 
 ### Security

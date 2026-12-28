@@ -25,13 +25,15 @@ namespace apogee {
             let out = new Array<MediaRange>();
             let i = 0;
             for (part in Str.split(header, ",")) {
-                let bits = Str.split(part, ";");
-                let mime = Str.lower(Str.trim(bits[0]));
+                let semi = Str.indexOf(part, ";");
+                let mime = Str.lower(Str.trim(semi < 0 ? part : part[..semi]));
                 if (mime == "") { continue; }
                 let q = 1.0;
-                for (j in 1..bits.size()) {
-                    let p = Str.trim(bits[j]);
-                    if (Str.startsWith(p, "q=")) { q = Format.toFloatOr(p[2..], 1.0); }
+                if (semi >= 0) {
+                    for (bit in Str.split(part[semi + 1..], ";")) {
+                        let p = Str.trim(bit);
+                        if (Str.startsWith(p, "q=")) { q = Format.toFloatOr(p[2..], 1.0); }
+                    }
                 }
                 out.push(new MediaRange(mime, q, i));
                 i += 1;

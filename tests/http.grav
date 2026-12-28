@@ -333,3 +333,34 @@ test "uploads: the type comes from the bytes, and the stored name from the type"
     assert(Str.endsWith(uploaded("a.html", "image/gif", "GIF89a").store(dir), ".gif"))
     Dir.removeAll(dir)
 }
+
+test "names written out: only, except, is, routeIs, hasAll, prefers" {
+    let r = Request.make("POST", "/admin/users/7/edit?page=2", "{\"a\": 1, \"b\": \"\", \"u\": {\"n\": \"x\", \"m\": 2}}", "application/json")
+    assertEq("${r.only("a", "u.n", "zzz").size()} ${JsonWriter.encode(r.only("u.n"))} ${r.except("a", "page").size()}", "2 {\"u\":{\"n\":\"x\"}} 2")
+    assertEq("${r.hasAll("a", "u.m")} ${r.hasAll("a", "nope")} ${r.hasAny("nope", "b")} ${r.anyFilled("nope", "b")} ${r.anyFilled("b", "a")}", "true false true false true")
+    assertEq("${r.is("users/*", "admin/*")} ${r.pathIs("/admin/*/edit")} ${r.is("admin")} ${r.pathIs("*")}", "true true false true")
+    r.routeName = "admin.users.edit"
+    assertEq("${r.routeIs("web.*", "admin.*.edit")} ${r.routeIs("web.*")}", "true false")
+    assertEq(r.fullUrlWithoutQuery("page"), "http://localhost/admin/users/7/edit")
+    r.http.headers.set("Accept", "text/html;q=0.5, application/json")
+    assertEq(r.prefers("html", "json"), "json")
+}
+
+test "glob: many stars take no longer than one" {
+    let long = Str.repeat("a", 400)
+    assertEq(Request.glob("a*a*a*a*a*a*a*a*a*a*b", long), false)     // (every split was tried: this never ended)
+    assertEq("${Request.glob("*a*b", "xxaxxbxb")} ${Request.glob("ab*ba", "aba")} ${Request.glob("*", "")} ${Request.glob("", "x")} ${Request.glob("a**", "a")}", "true false true false true")
+}
+
+test "the JSON writer: a map of strings, reflected fields, dotted reads" {
+    assertEq(JsonWriter.encode({"a": "1\"2"}), "{\"a\":\"1\\\"2\"}")
+    assertEq(JsonWriter.encode(new HashMap<string, string>()), "{}")
+    let v = Plain.parse("{\"a\": {\"b\": [10, {\"c\": 5}]}, \"\": {\"x\": 1}}")
+    assertEq("${Plain.dig(v, "a.b.1.c")} ${Plain.dig(v, "a.b.9") == null} ${Plain.dig(v, "a.b.0.z") == null} ${Plain.dig(v, ".x")} ${Plain.dig(v, "a.") == null}", "5 true true 1 true")
+}
+
+test "the JSON writer: bytes that are not UTF-8 still make valid JSON" {
+    let sb = new StringBuilder()
+    sb.append("a").appendChar(200).append("b")
+    assertEq(Json.parse(JsonWriter.encode({"v": sb.toString()})).getString("v", ""), "a\u{FFFD}b")
+}
