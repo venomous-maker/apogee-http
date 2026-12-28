@@ -233,13 +233,26 @@ namespace apogee {
         // Whether the path matches one of `patterns` ("admin/*", "users/*/edit"; no leading slash needed).
         // (Laravel's name; pathIs() is the same.)
         fn is(patterns: Array<string>) -> bool { return self.pathIs(patterns); }
+        fn is(...patterns: string) -> bool { return self.pathIs(...patterns); }
         fn pathIs(patterns: Array<string>) -> bool {
-            let p = self.path()[1..];
-            for (x in patterns) { if (Request.glob(Str.startsWith(x, "/") ? x[1..] : x, p)) { return true; } }
+            let p = self.path();
+            for (x in patterns) { if (Request.pathMatches(x, p)) { return true; } }
             return false;
+        }
+        fn pathIs(...patterns: string) -> bool {
+            let p = self.path();
+            for (x in patterns) { if (Request.pathMatches(x, p)) { return true; } }
+            return false;
+        }
+        private static fn pathMatches(pattern: string, path: string) -> bool {
+            return Request.globFrom(pattern, Str.startsWith(pattern, "/") ? 1 : 0, path, 1);
         }
         // Whether the matched route's name matches one of `patterns` ("admin.*").
         fn routeIs(patterns: Array<string>) -> bool {
+            for (x in patterns) { if (Request.glob(x, self.routeName)) { return true; } }
+            return false;
+        }
+        fn routeIs(...patterns: string) -> bool {
             for (x in patterns) { if (Request.glob(x, self.routeName)) { return true; } }
             return false;
         }
@@ -295,6 +308,13 @@ namespace apogee {
             self.http.queryParams().forEach(fn(k: string, v: string) { if (!keys.contains(k)) { q.put(k, v); } });
             return self.url() + Request.queryText(q);
         }
+        fn fullUrlWithoutQuery(...keys: string) -> string { return self.fullUrlWithoutQuery(Request.listOf(...keys)); }
+        // (written-out names as an array)
+        private static fn listOf(...names: string) -> Array<string> {
+            let out = new Array<string>();
+            for (n in names) { out.push(n); }
+            return out;
+        }
         private static fn queryText(q: HashMap<string, string>) -> string {
             if (q.isEmpty()) { return ""; }
             let keys = q.keys();
@@ -329,6 +349,7 @@ namespace apogee {
         // The client's address: the connection's, or (from a trusted proxy) the
         // nearest address in X-Forwarded-For that is not itself a trusted proxy.
         fn ip() -> string {
+            if (Request.trustedProxies.isEmpty()) { return TrustedProxies.hostOf(self.http.remote); }
             let chain = self.ips();
             return !chain.isEmpty() ? chain[0] : TrustedProxies.hostOf(self.http.remote);
         }
@@ -372,6 +393,7 @@ namespace apogee {
         }
         // Of `offered` ("json", "html", "text/csv", ...), the one the client likes best ("" for none).
         fn prefers(offered: Array<string>) -> string { return AcceptHeader.prefer(AcceptHeader.parse(self.http.header("Accept")), offered); }
+        fn prefers(...offered: string) -> string { return self.prefers(Request.listOf(...offered)); }
         // "json" or "html": what to answer in when the client does not say.
         fn format(fallback: string = "html") -> string {
             let p = self.prefers(["json", "html"]);
@@ -450,8 +472,11 @@ namespace apogee {
         fn exists(key: string) -> bool { return self.has(key); }
         // Whether every one of `keys` is present.
         fn hasAll(keys: Array<string>) -> bool { for (k in keys) { if (!self.has(k)) { return false; } } return true; }
+        fn hasAll(...keys: string) -> bool { for (k in keys) { if (!self.has(k)) { return false; } } return true; }
         fn hasAny(keys: Array<string>) -> bool { for (k in keys) { if (self.has(k)) { return true; } } return false; }
+        fn hasAny(...keys: string) -> bool { for (k in keys) { if (self.has(k)) { return true; } } return false; }
         fn anyFilled(keys: Array<string>) -> bool { for (k in keys) { if (self.filled(k)) { return true; } } return false; }
+        fn anyFilled(...keys: string) -> bool { for (k in keys) { if (self.filled(k)) { return true; } } return false; }
         fn isNotFilled(key: string) -> bool { return !self.filled(key); }
         // Runs `f` with the value when `key` is present; returns the request (calls chain).
         fn whenHas(key: string, f: fn(any)) -> Request { if (self.has(key)) { f(self.input(key)); } return self; }
@@ -533,20 +558,25 @@ namespace apogee {
         // ("user.name" gives {"user": {"name": ...}}).
         fn only(keys: Array<string>) -> HashMap<string, any> {
             let out = new HashMap<string, any>();
-            for (k in keys) {
-                if (!self.has(k)) { continue; }
-                if (Str.indexOf(k, ".") >= 0 && Str.indexOf(k, "*") < 0) { Plain.setPath(out, k, self.input(k)); }
-                else { out.put(k, self.input(k)); }
-            }
+            for (k in keys) { self.keep(k, out); }
             return out;
+        }
+        fn only(...keys: string) -> HashMap<string, any> {
+            let out = new HashMap<string, any>();
+            for (k in keys) { self.keep(k, out); }
+            return out;
+        }
+        private fn keep(key: string, out: HashMap<string, any>) {
+            if (!self.has(key)) { return; }
+            if (Str.indexOf(key, ".") >= 0 && Str.indexOf(key, "*") < 0) { Plain.setPath(out, key, self.input(key)); }
+            else { out.put(key, self.input(key)); }
         }
         fn except(keys: Array<string>) -> HashMap<string, any> {
-            let skip = new HashSet<string>();
-            for (k in keys) { skip.add(k); }
             let out = new HashMap<string, any>();
-            self.all().forEach(fn(k: string, v: any) { if (!skip.contains(k)) { out.put(k, v); } });
+            self.all().forEach(fn(k: string, v: any) { if (!keys.contains(k)) { out.put(k, v); } });
             return out;
         }
+        fn except(...keys: string) -> HashMap<string, any> { return self.except(Request.listOf(...keys)); }
         // Adds (or replaces) input values, as if the client had sent them.
         fn merge(values: HashMap<string, any>) { let m = self.all(); values.forEach(fn(k: string, v: any) { m.put(k, v); }); }
         // Adds only the values whose names the input does not have yet.
@@ -602,7 +632,9 @@ namespace apogee {
         // Keeps this request's input for the next request's old().
         fn flash() { self.flashValues(self.all()); }
         fn flashOnly(keys: Array<string>) { self.flashValues(self.only(keys)); }
+        fn flashOnly(...keys: string) { self.flashValues(self.only(...keys)); }
         fn flashExcept(keys: Array<string>) { self.flashValues(self.except(keys)); }
+        fn flashExcept(...keys: string) { self.flashValues(self.except(...keys)); }
         private fn flashValues(values: HashMap<string, any>) {
             if (self.session is OldInputStore) { (self.session as OldInputStore).flashInput(values); }
         }
@@ -674,14 +706,25 @@ namespace apogee {
 
         // "admin/*" against "admin/users": `*` matches any run of characters.
         static fn glob(pattern: string, text: string) -> bool {
-            if (pattern == "*" || pattern == text) { return true; }
-            let star = Str.indexOf(pattern, "*");
-            if (star < 0) { return false; }
-            if (!Str.startsWith(text, pattern[..star])) { return false; }
-            let rest = pattern[star + 1..];
-            if (rest == "") { return true; }
-            for (i in star..(text.length + 1)) { if (Request.glob(rest, text[i..])) { return true; } }
-            return false;
+            return Request.globFrom(pattern, 0, text, 0);
+        }
+        // (`pattern` from byte `p` against `text` from byte `i`. When a byte does not
+        // fit, the last `*` takes one more: no copies, and no trying every split.)
+        private static fn globFrom(pattern: string, p: int, text: string, i: int) -> bool {
+            let pn = pattern.length;
+            let tn = text.length;
+            let star = -1;
+            let from = 0;
+            let a = p;
+            let b = i;
+            while (b < tn) {
+                if (a < pn && pattern[a] as int == 42) { star = a; from = b; a += 1; }
+                else if (a < pn && pattern[a] == text[b]) { a += 1; b += 1; }
+                else if (star >= 0) { from += 1; b = from; a = star + 1; }
+                else { return false; }
+            }
+            while (a < pn && pattern[a] as int == 42) { a += 1; }
+            return a == pn;
         }
     }
 }
