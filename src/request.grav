@@ -537,7 +537,7 @@ namespace apogee {
             let s = self.text(key);
             if (s == "") { return null; }
             if (format == "") { return DateTime.tryParse(s); }
-            try { return DateTime.parse(s, format); } catch (e: Exception) { return null; }
+            return DateTime.tryParse(s, format);
         }
         // A map input (a JSON object), or an empty map.
         fn map(key: string) -> HashMap<string, any> {
