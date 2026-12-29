@@ -4,4 +4,4 @@ grav = ">=1.25.0"
 paths = ["src"]
 
 [dependencies]
-apogee-container = "github.com/venomous-maker/apogee-container@v0.3.0"
+apogee-container = "github.com/venomous-maker/apogee-container@v0.3.1"
