@@ -210,6 +210,12 @@ test "Request: wildcards, presence, nested only, conditional helpers, merging" {
     let d = Request.make("GET", "/?when=14/11/2026")
     assertEq(d.date("when", "%d/%m/%Y").year(), 2026)
     assertEq(d.date("when") == null, true)                              // not ISO
+    assertEq(d.date("when", "%Y-%m-%d") == null, true)                  // another format
+    assertEq(d.date("none", "%d/%m/%Y") == null, true)
+    let ends = Request.make("GET", "/?a=31/02/2026&b=14/11/2026x&c=2026-11-14+09:30")
+    assertEq(ends.date("a", "%d/%m/%Y") == null, true)                  // no such day
+    assertEq(ends.date("b", "%d/%m/%Y") == null, true)                  // text after it
+    assertEq(ends.date("c", "%Y-%m-%d %H:%M").iso(), "2026-11-14T09:30:00")
 }
 
 test "Request: URLs, proxies and client addresses" {

@@ -6,6 +6,15 @@ compiler versions it builds with.
 
 ## Unreleased
 
+### Requirements
+
+- Needs grav 1.25.0 or later.
+
+### Changed
+
+- `Request.date(key, format)` asks `DateTime.tryParse` instead of catching an exception: a value
+  that does not fit the format costs less than half as much. What it returns is the same.
+
 ## 0.6.0 (2026-12-29)
 
 ### Requirements
